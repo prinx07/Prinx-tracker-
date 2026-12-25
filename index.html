@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="hi-Latn"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Prinx Tracker</title><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png"><meta name="theme-color" content="#1d4ed8">
+<style>
+:root{color-scheme:light dark;--bg:#eef2f7;--c:#fff;--t:#14213d;--a:#1d4ed8}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1628;--c:#18233b;--t:#e8eefc;--a:#7ea6ff}}
+body{margin:0;background:var(--bg);color:var(--t);font:16px/1.5 system-ui,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{max-width:30rem;margin:auto;padding:1rem}h1{font-size:1.6rem;margin:0}progress{width:100%;height:1rem;accent-color:var(--a)}
+details{background:var(--c);border-radius:12px;padding:.8rem 1rem;margin:.7rem 0}summary{font-weight:600;font-size:1.1rem}
+.row{display:flex;gap:.5rem;align-items:center;margin-top:.7rem}.row span{flex:1}
+button{font:inherit;min-width:3rem;min-height:3rem;border:2px solid var(--a);border-radius:10px;background:none;color:var(--t)}
+button[aria-pressed=true]{background:var(--a);color:var(--bg)}
+.g{display:flex;flex-wrap:wrap;gap:.5rem;margin:.7rem 0}.g button{font-size:1.6rem}
+</style></head><body><main>
+<h1>Prinx Tracker</h1><p id="score"></p><progress id="bar"></progress><div id="app"></div></main>
+<script>
+const KEY='prinx-v2';let data={};try{data=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+const iso=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const P=['Push-ups','Pike push-ups','Chair dips','Plank'],L=['Squats','Lunges','Glute bridges','Calf raises'],B=['Backpack rows','Superman hold','Snow angels','Leg raises'];
+const plan=d=>[[],P,L,B,P,L,B][d.getDay()];
+const groups=d=>[['Wake-up',['Time pe uthe']],['Exercise',plan(d)],['Food',['Breakfast','Lunch','Snack','Dinner']],['Neend',['7+ ghante soye']]];
+const ids=d=>groups(d).flatMap(g=>g[1]);
+function points(d,past){const x=data[iso(d)]||{m:{},w:0};let s=x.w;ids(d).forEach(i=>{s+=x.m[i]===1?10:(x.m[i]===0||past)?-5:0});if(past&&x.w<8)s-=5;return s}
+function el(tag,text,parent){const e=document.createElement(tag);e.textContent=text;parent.append(e);return e}
+function render(){const now=new Date(),today=iso(now),x=data[today]||{m:{},w:0};
+const start=Object.keys(data).sort()[0]||today;let total=0,max=0;
+const end=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
+for(let n=1;n<=end;n++){const d=new Date(now.getFullYear(),now.getMonth(),n),k=iso(d);if(k<start)continue;
+max+=ids(d).length*10+8;if(k<=today)total+=points(d,k<today)}
+const goal=Math.round(max*.8);
+score.textContent=`Aaj: ${points(now,false)} | Mahina: ${total} / ${goal} credits`+(total>=goal?' 🎉 Goal poora!':'');
+bar.max=goal||1;bar.value=Math.max(0,total);
+const open=[...app.querySelectorAll('details[open]')].map(e=>e.dataset.n);app.innerHTML='';
+const box=n=>{const b=el('details','',app);b.dataset.n=n;b.open=open.includes(n);el('summary',n,b);return b};
+const put=f=>{const y=data[today]||(data[today]={m:{},w:0});f(y);try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){alert('Save nahi hua')}render()};
+groups(now).forEach(([n,list])=>{const b=box(n);if(!list.length)el('p','Aaj aaram ka din',b);
+list.forEach(i=>{const r=el('div','',b);r.className='row';el('span',i,r);
+[[1,'✓'],[0,'✗']].forEach(([v,s])=>{const t=el('button',s,r);t.setAttribute('aria-pressed',x.m[i]===v);t.setAttribute('aria-label',i+' '+s);t.onclick=()=>put(y=>y.m[i]=v)})})});
+const w=box('Water');el('p',`${x.w}/8 glass`,w);const g=el('div','',w);g.className='g';
+for(let n=x.w;n<8;n++){const t=el('button','🥛',g);t.setAttribute('aria-label','Ek glass piya');t.onclick=()=>put(y=>y.w++)}
+if(x.w)el('button','Undo',w).onclick=()=>put(y=>y.w--)}
+render();document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script></body></html>
